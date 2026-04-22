@@ -4,44 +4,147 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quantum-Secure AI Code Analyzer</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/style.css" rel="stylesheet">
 </head>
 <body>
-    <div class="container mt-5">
-        <h1 class="text-center mb-4">Quantum-Secure AI Code Analyzer</h1>
-        <p class="text-center">Analyze your Python code for cryptographic vulnerabilities and convert to quantum-safe alternatives.</p>
+    <header class="topbar">
+        <a class="brand" href="/" aria-label="Quantum-Secure AI Code Analyzer home">
+            <span class="brand-mark" aria-hidden="true">QS</span>
+            <span>
+                <strong>Quantum-Secure AI</strong>
+                <small>Code Analyzer</small>
+            </span>
+        </a>
+        <div class="topbar-meta">
+            <span>FastAPI</span>
+            <span>AST scan</span>
+            <span>PQC rewrite</span>
+        </div>
+    </header>
+
+    <main class="app-shell">
+        <section class="workspace-title">
+            <div>
+                <p class="eyebrow">Python cryptography workspace</p>
+                <h1>Analyze and convert vulnerable crypto code</h1>
+            </div>
+            <div class="status-pill">
+                <span class="status-dot" aria-hidden="true"></span>
+                Ready
+            </div>
+        </section>
 
         {% if error %}
-        <div class="alert alert-danger">{{ error }}</div>
+        <div class="notice notice-error" role="alert">{{ error }}</div>
         {% endif %}
 
-        <form action="/analyze_web" method="post" enctype="multipart/form-data" class="mt-4">
-            <div class="mb-3">
-                <label for="code" class="form-label">Enter Python Code:</label>
-                <textarea class="form-control" id="code" name="code" rows="10" placeholder="Paste your Python code here..."></textarea>
-            </div>
-            <div class="mb-3">
-                <label for="file" class="form-label">Or Upload a Python File:</label>
-                <input type="file" class="form-control" id="file" name="file" accept=".py">
-            </div>
-            <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="llm_enabled" name="llm_enabled">
-                <label class="form-check-label" for="llm_enabled">
-                    Enable LLM Analysis (requires API key)
-                </label>
-            </div>
-            <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="use_local" name="use_local">
-                <label class="form-check-label" for="use_local">
-                    Use Local LLM
-                </label>
-            </div>
-            <button type="submit" class="btn btn-primary">Analyze Code</button>
+        <form action="/analyze_web" method="post" enctype="multipart/form-data" class="workspace-grid" data-analysis-form>
+            <section class="panel editor-panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">Input</p>
+                        <h2>Source Code</h2>
+                    </div>
+                    <span id="code-stats" class="code-stats">0 lines</span>
+                </div>
+
+                <div class="editor-actions">
+                    <button class="btn btn-secondary" type="button" data-sample-code>Load sample</button>
+                    <button class="btn btn-ghost" type="button" data-clear-input>Clear</button>
+                </div>
+
+                <label class="field-label" for="code">Python code</label>
+                <textarea id="code" name="code" spellcheck="false" placeholder="Paste Python code here"></textarea>
+
+                <div class="upload-panel">
+                    <div>
+                        <label class="field-label" for="file">Python file</label>
+                        <p id="file-state">No file selected</p>
+                    </div>
+                    <input type="file" id="file" name="file" accept=".py,text/x-python">
+                </div>
+
+                <div class="option-grid" aria-label="Analysis options">
+                    <label class="toggle-row">
+                        <input type="checkbox" id="llm_enabled" name="llm_enabled">
+                        <span class="toggle-ui" aria-hidden="true"></span>
+                        <span>
+                            <strong>LLM analysis</strong>
+                            <small>Uses configured API key</small>
+                        </span>
+                    </label>
+                    <label class="toggle-row">
+                        <input type="checkbox" id="use_local" name="use_local">
+                        <span class="toggle-ui" aria-hidden="true"></span>
+                        <span>
+                            <strong>Local LLM</strong>
+                            <small>Uses Ollama on port 11434</small>
+                        </span>
+                    </label>
+                </div>
+
+                <button class="btn btn-primary submit-button" type="submit" data-submit-button disabled>
+                    Run analysis
+                </button>
+            </section>
+
+            <aside class="side-stack">
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <p class="eyebrow">Coverage</p>
+                            <h2>Detection Rules</h2>
+                        </div>
+                    </div>
+                    <div class="rule-list">
+                        {% for item in coverage %}
+                        <div class="rule-row">
+                            <span>{{ item.label }}</span>
+                            <strong class="risk-badge risk-{{ item.risk|lower }}">{{ item.risk }}</strong>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <p class="eyebrow">Pipeline</p>
+                            <h2>Run Stages</h2>
+                        </div>
+                    </div>
+                    <ol class="stage-list">
+                        {% for step in pipeline_steps %}
+                        <li>{{ step }}</li>
+                        {% endfor %}
+                    </ol>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <p class="eyebrow">Stack</p>
+                            <h2>Project Tech</h2>
+                        </div>
+                    </div>
+                    <div class="stack-list">
+                        {% for item in project_stack %}
+                        <span>{{ item }}</span>
+                        {% endfor %}
+                    </div>
+                </section>
+            </aside>
         </form>
+    </main>
+
+    <div class="loading-overlay" data-loading-overlay aria-hidden="true">
+        <div class="loading-box">
+            <span class="spinner" aria-hidden="true"></span>
+            <strong>Running analysis</strong>
+        </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <template id="sample-code-template">{{ sample_code }}</template>
     <script src="/static/script.js"></script>
 </body>
 </html>

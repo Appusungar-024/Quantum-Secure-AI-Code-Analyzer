@@ -3,58 +3,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analysis Results</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Analysis Results | Quantum-Secure AI</title>
     <link href="/static/style.css" rel="stylesheet">
 </head>
 <body>
-    <div class="container mt-5">
-        <h1 class="text-center mb-4">Analysis Results</h1>
-        <a href="/" class="btn btn-secondary mb-4">Back to Home</a>
+    <header class="topbar">
+        <a class="brand" href="/" aria-label="Quantum-Secure AI Code Analyzer home">
+            <span class="brand-mark" aria-hidden="true">QS</span>
+            <span>
+                <strong>Quantum-Secure AI</strong>
+                <small>Analysis Results</small>
+            </span>
+        </a>
+        <a class="btn btn-secondary" href="/">New scan</a>
+    </header>
 
-        <div class="card">
-            <div class="card-body">
-                <h5 class="card-title">Structured Output</h5>
-                <pre>{{ structured }}</pre>
+    <main class="app-shell result-shell">
+        <section class="result-title">
+            <div>
+                <p class="eyebrow">Security report</p>
+                <h1>Quantum readiness summary</h1>
             </div>
-        </div>
-
-        {% if report.files %}
-        <h2 class="mt-5">Detailed Files</h2>
-        {% for file in report.files %}
-        <div class="card mt-3">
-            <div class="card-header">
-                <h5>{{ file.path }}</h5>
+            <div class="status-pill">
+                <span class="status-dot" aria-hidden="true"></span>
+                Complete
             </div>
-            <div class="card-body">
-                {% if file.issues %}
-                <h6>Issues:</h6>
-                <ul>
-                    {% for issue in file.issues %}
-                    <li>{{ issue.rule_id }}: {{ issue.message }} (Line {{ issue.lineno }})</li>
-                    {% endfor %}
-                </ul>
-                {% endif %}
+        </section>
 
-                {% if file.converted %}
-                <h6>Converted Code:</h6>
-                <pre><code>{{ file.converted }}</code></pre>
-                {% endif %}
-
-                {% if file.validation %}
-                <h6>Validation:</h6>
-                <p>Syntax Valid: {{ file.validation.syntax_valid }}</p>
-                {% if file.validation.remaining_issues %}
-                <p>Remaining Issues: {{ file.validation.remaining_issues|length }}</p>
-                {% endif %}
-                {% endif %}
+        <section class="metric-grid" aria-label="Analysis summary">
+            <div class="metric">
+                <span>Files</span>
+                <strong>{{ view.summary.files }}</strong>
             </div>
-        </div>
-        {% endfor %}
-        {% endif %}
-    </div>
+            <div class="metric">
+                <span>Issues</span>
+                <strong>{{ view.summary.issues }}</strong>
+            </div>
+            <div class="metric">
+                <span>Converted</span>
+                <strong>{{ view.summary.converted }}</strong>
+            </div>
+            <div class="metric">
+                <span>Syntax valid</span>
+                <strong>{{ view.summary.syntax_valid }}</strong>
+            </div>
+            <div class="metric">
+                <span>Semgrep</span>
+                <strong>{{ view.summary.semgrep }}</strong>
+            </div>
+        </section>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <nav class="tab-bar" aria-label="Result views">
+            <button type="button" class="tab-button active" data-tab-target="overview">Overview</button>
+            <button type="button" class="tab-button" data-tab-target="files">Files</button>
+            <button type="button" class="tab-button" data-tab-target="structured">Structured output</button>
+        </nav>
+
+        <section class="tab-panel active" data-tab-panel="overview">
+            <div class="result-grid">
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <p class="eyebrow">Risk</p>
+                            <h2>Issue Breakdown</h2>
+                        </div>
+                    </div>
+                    <div class="risk-list">
+                        {% for item in view.risk_items %}
+                        <div class="risk-meter">
+                            <div class="risk-meter-head">
+                                <span>{{ item.name }}</span>
+                                <strong>{{ item.count }}</strong>
+                            </div>
+                            <div class="meter-track" aria-hidden="true">
+                                <span class="meter-fill risk-{{ item.name|lower }}" style="width: {{ item.pct }}%"></span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <p class="eyebrow">Migration</p>
+                            <h2>Transformations</h2>
+                        </div>
+                    </div>
+                    <div class="transform-list">
+                        {% for item in view.transformations %}
+                        <div class="transform-row">
+                            <code>{{ item.from }}</code>
+                            <span aria-hidden="true">to</span>
+                            <code>{{ item.to }}</code>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+
+            <section class="panel table-panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">Findings</p>
+                        <h2>Detector Issues</h2>
+                    </div>
+                    <span class="count-badge">{{ view.issues|length }}</span>
+                </div>
+                {% if view.issues %}
+                <div class="responsive-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Risk</th>
+                                <th>Rule</th>
+                                <th>File</th>
+                                <th>Line</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for issue in view.issues %}
+                            <tr>
+                                <td><span class="risk-badge risk-{{ issue.risk|lower }}">{{ issue.risk }}</span></td>
+                                <td><code>{{ issue.rule_id }}</code></td>
+                                <td>{{ issue.path }}</td>
+                                <td>{{ issue.line or "-" }}</td>
+                                <td>{{ issue.message }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">No detector issues found.</div>
+                {% endif %}
+            </section>
+
+            <section class="panel table-panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">Semgrep</p>
+                        <h2>Static Scanner Results</h2>
+                    </div>
+                    <span class="count-badge">{{ view.semgrep_rows|length }}</span>
+                </div>
+                {% if view.semgrep_rows %}
+                <div class="responsive-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Severity</th>
+                                <th>Rule</th>
+                                <th>File</th>
+                                <th>Line</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in view.semgrep_rows %}
+                            <tr>
+                                <td>{{ item.severity }}</td>
+                                <td><code>{{ item.rule_id }}</code></td>
+                                <td>{{ item.path }}</td>
+                                <td>{{ item.line or "-" }}</td>
+                                <td>{{ item.message }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">No Semgrep findings returned.</div>
+                {% endif %}
+            </section>
+        </section>
+
+        <section class="tab-panel" data-tab-panel="files" hidden>
+            {% if report.files %}
+            <div class="file-list">
+                {% for file in report.files %}
+                <article class="file-report">
+                    <header class="file-report-head">
+                        <div>
+                            <p class="eyebrow">File {{ loop.index }}</p>
+                            <h2>{{ file.display_path }}</h2>
+                        </div>
+                        <div class="file-pills">
+                            <span>{{ file.issues|length }} issues</span>
+                            {% if file.validation %}
+                            <span>{% if file.validation.syntax_valid %}Syntax valid{% else %}Syntax error{% endif %}</span>
+                            {% endif %}
+                        </div>
+                    </header>
+
+                    {% if file.issues %}
+                    <div class="issue-list">
+                        {% for issue in file.issues %}
+                        <div class="issue-item">
+                            <strong class="risk-badge risk-{{ (issue.risk or 'LOW')|lower }}">{{ issue.risk or issue.severity }}</strong>
+                            <span>{{ issue.rule_id }}</span>
+                            <p>{{ issue.message }}{% if issue.lineno %} at line {{ issue.lineno }}{% endif %}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state">No issues detected in this file.</div>
+                    {% endif %}
+
+                    {% if file.converted %}
+                    <div class="code-block-head">
+                        <h3>Converted code</h3>
+                        <button class="btn btn-ghost" type="button" data-copy-target="converted-{{ loop.index }}">Copy</button>
+                    </div>
+                    <pre id="converted-{{ loop.index }}"><code>{{ file.converted }}</code></pre>
+                    {% endif %}
+
+                    {% if file.validation %}
+                    <div class="validation-grid">
+                        <div>
+                            <span>Syntax</span>
+                            <strong>{% if file.validation.syntax_valid %}Valid{% else %}Invalid{% endif %}</strong>
+                        </div>
+                        <div>
+                            <span>Remaining issues</span>
+                            <strong>{{ file.validation.remaining_issues|length }}</strong>
+                        </div>
+                    </div>
+                    {% if file.validation.error %}
+                    <div class="notice notice-error">{{ file.validation.error }}</div>
+                    {% endif %}
+                    {% endif %}
+
+                    {% if file.llm_output %}
+                    <div class="code-block-head">
+                        <h3>LLM output</h3>
+                        <button class="btn btn-ghost" type="button" data-copy-target="llm-output-{{ loop.index }}">Copy</button>
+                    </div>
+                    <pre id="llm-output-{{ loop.index }}"><code>{{ file.llm_output }}</code></pre>
+                    {% endif %}
+
+                    {% if file.llm_fix %}
+                    <div class="code-block-head">
+                        <h3>LLM extracted fix</h3>
+                        <button class="btn btn-ghost" type="button" data-copy-target="llm-fix-{{ loop.index }}">Copy</button>
+                    </div>
+                    <pre id="llm-fix-{{ loop.index }}"><code>{{ file.llm_fix }}</code></pre>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <section class="panel">
+                <div class="empty-state">No Python files were scanned.</div>
+            </section>
+            {% endif %}
+        </section>
+
+        <section class="tab-panel" data-tab-panel="structured" hidden>
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">Report</p>
+                        <h2>Structured Output</h2>
+                    </div>
+                    <button class="btn btn-secondary" type="button" data-copy-target="structured-output">Copy</button>
+                </div>
+                <pre id="structured-output"><code>{{ structured }}</code></pre>
+            </section>
+        </section>
+    </main>
+
     <script src="/static/script.js"></script>
 </body>
 </html>
