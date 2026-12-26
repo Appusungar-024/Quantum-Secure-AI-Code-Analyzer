@@ -17,6 +17,7 @@ except ImportError:
     openai_available = False
 
 app = FastAPI()
+PROJECT_ROOT = Path(__file__).resolve().parent
 
 app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
@@ -213,6 +214,24 @@ def _source_from_form(code, file):
     return None
 
 
+def _project_python_path(path, allow_directory=False):
+    """Resolve API paths without exposing files outside this application."""
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    candidate = candidate.resolve()
+
+    if not candidate.is_relative_to(PROJECT_ROOT):
+        raise HTTPException(status_code=403, detail="Path must be inside the project directory")
+    if not candidate.exists():
+        raise HTTPException(status_code=404, detail="Path not found")
+    if candidate.is_file() and candidate.suffix != ".py":
+        raise HTTPException(status_code=400, detail="Only Python files can be analyzed")
+    if not candidate.is_file() and not (allow_directory and candidate.is_dir()):
+        raise HTTPException(status_code=400, detail="A Python file is required")
+    return str(candidate)
+
+
 @app.get("/")
 def home(request: Request):
     return _render_template(request, "index.html", _home_context())
@@ -251,15 +270,8 @@ def analyze_web(request: Request, code: Optional[str] = Form(None), file: Option
 
 
 @app.get("/analyze/")
-def analyze(path: str = "sample_code", llm_enabled: bool = False, use_local: bool = False):
-    if not os.path.exists(path):
-        # try relative to backend
-        alt = os.path.join(os.path.dirname(__file__), "..", path)
-        if os.path.exists(alt):
-            path = alt
-        else:
-            raise HTTPException(status_code=404, detail="Path not found")
-
+def analyze(path: str = "quantum_demo.py", llm_enabled: bool = False, use_local: bool = False):
+    path = _project_python_path(path, allow_directory=True)
     report = validation.run_full_pipeline(path, llm_enabled=llm_enabled, use_local=use_local)
     structured = generate_structured_output(report)
     report["structured_output"] = structured
@@ -268,8 +280,7 @@ def analyze(path: str = "sample_code", llm_enabled: bool = False, use_local: boo
 
 @app.post("/convert/")
 def convert_file(path: str):
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="File not found")
+    path = _project_python_path(path)
     with open(path, "r") as f:
         src = f.read()
     converted = pqc_converter.convert_code_to_pqc(src)
@@ -278,7 +289,6 @@ def convert_file(path: str):
 
 @app.get("/detect/")
 def detect(path: str):
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="File not found")
+    path = _project_python_path(path)
     issues = crypto_detector.detect_file(path)
     return {"path": path, "issues": issues}

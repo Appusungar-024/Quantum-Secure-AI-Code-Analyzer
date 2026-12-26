@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+PyYAML
+requests
+python-dotenv
+pycryptodome
+
+# Optional integrations
+semgrep
+openai
+
+# Test tooling
+pytest
